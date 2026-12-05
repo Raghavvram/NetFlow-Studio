@@ -1,0 +1,36 @@
+## Road Map
+
+- [ ] TCP
+  - [ ] • 20 – FTP (Data): Transfers file data in active FTP mode.
+  - [ ] • 21 – FTP (Control): Sends commands and manages FTP sessions.
+  - [ ] • 22 – SSH: Encrypted remote login, command execution, and secure file transfers (SFTP/SCP).
+  - [ ] • 23 – Telnet: Unencrypted remote terminal access (mostly replaced by SSH).
+  - [ ] • 25 – SMTP: Routes and sends email between mail servers.
+  - [ ] • 53 – DNS: Resolves domain names to IP addresses (also uses UDP).
+  - [ ] • 80 – HTTP: Unencrypted web traffic.
+  - [ ] • 88 – Kerberos: Network authentication for Windows domains and enterprise services (also uses UDP).
+  - [ ] • 110 – POP3: Downloads email from a mail server to a client.
+  - [ ] • 111 – RPCbind / Portmap: Maps Remote Procedure Call (RPC) services like NFS to dynamic ports (also uses UDP).
+  - [ ] • 135 – MS RPC: Microsoft Remote Procedure Call endpoint mapper.
+  - [ ] • 139 – NetBIOS Session: Legacy Windows file and printer sharing over NetBIOS.
+  - [ ] • 143 – IMAP: Accesses and syncs email directly on a mail server.
+  - [ ] • 389 – LDAP: Queries and updates directory services like Active Directory.
+  - [ ] • 443 – HTTPS: Encrypted web traffic over TLS/SSL.
+  - [ ] • 445 – SMB (Microsoft-DS): Modern Windows file, printer, and shared resource access.
+  - [ ] • 993 – IMAPS: IMAP encrypted with TLS/SSL.
+  - [ ] • 995 – POP3S: POP3 encrypted with TLS/SSL.
+  - [ ] • 3306 – MySQL: Default port for MySQL (and MariaDB) database connections.
+  - [ ] • 3389 – RDP: Remote Desktop Protocol for remote graphical access to Windows machines.
+
+- [ ] UDP
+  - [ ] • DNS (Domain Name System): Resolves domain names to IP addresses with quick query-and-response packets.
+  - [ ] • DHCP (Dynamic Host Configuration Protocol): Assigns IP addresses and network settings automatically to devices joining a network.
+  - [ ] • NTP (Network Time Protocol): Syncs system clocks across devices with low overhead.
+  - [ ] • SNMP (Simple Network Management Protocol): Monitors and manages network devices like routers and switches.
+  - [ ] • RIP (Routing Information Protocol): Shares periodic routing updates between routers
+  - [ ] • RTP (Real-time Transport Protocol): Carries audio and video streams for VoIP and live media where low delay beats packet recovery.
+  - [ ] • VoIP & Online Gaming Protocols: Many voice call and multiplayer game protocols run over UDP to keep latency low.
+  - [ ] • QUIC: Powers modern fast web connections (like HTTP/3) and adds reliable streams, encryption, and connection handling on top of UDP.
+  - [ ] • DTLS (Datagram Transport Layer Security): Secures datagram traffic with encryption and session handshakes.
+  - [ ] • VPN Protocols (WireGuard, OpenVPN): Tunnel network traffic quickly over UDP.
+  - [ ] • TFTP (Trivial File Transfer Protocol) & NFS: Support simple file transfers and network file access in specific setups.
