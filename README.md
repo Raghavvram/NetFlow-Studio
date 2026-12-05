@@ -22,15 +22,15 @@
   - [ ] • 3306 – MySQL: Default port for MySQL (and MariaDB) database connections.
   - [ ] • 3389 – RDP: Remote Desktop Protocol for remote graphical access to Windows machines.
 
-- [ ] UDP
+- [x] UDP
   - [x] • DNS (Domain Name System): Resolves domain names to IP addresses with quick query-and-response packets.
   - [x] • DHCP (Dynamic Host Configuration Protocol): Assigns IP addresses and network settings automatically to devices joining a network.
   - [x] • NTP (Network Time Protocol): Syncs system clocks across devices with low overhead.
   - [x] • SNMP (Simple Network Management Protocol): Monitors and manages network devices like routers and switches.
-  - [ ] • RIP (Routing Information Protocol): Shares periodic routing updates between routers
+  - [x] • RIP (Routing Information Protocol): Shares periodic routing updates between routers
   - [x] • RTP (Real-time Transport Protocol): Carries audio and video streams for VoIP and live media where low delay beats packet recovery.
-  - [ ] • VoIP & Online Gaming Protocols: Many voice call and multiplayer game protocols run over UDP to keep latency low.
+  - [x] • VoIP & Online Gaming Protocols: Many voice call and multiplayer game protocols run over UDP to keep latency low.
   - [x] • QUIC: Powers modern fast web connections (like HTTP/3) and adds reliable streams, encryption, and connection handling on top of UDP.
-  - [ ] • DTLS (Datagram Transport Layer Security): Secures datagram traffic with encryption and session handshakes.
-  - [ ] • VPN Protocols (WireGuard, OpenVPN): Tunnel network traffic quickly over UDP.
+  - [x] • DTLS (Datagram Transport Layer Security): Secures datagram traffic with encryption and session handshakes.
+  - [x] • VPN Protocols (WireGuard, OpenVPN): Tunnel network traffic quickly over UDP.
   - [x] • TFTP (Trivial File Transfer Protocol) & NFS: Support simple file transfers and network file access in specific setups.
