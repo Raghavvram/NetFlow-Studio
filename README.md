@@ -11,17 +11,17 @@
   - [x] • 80 – HTTP: Unencrypted web traffic.
   - [x] • 88 – Kerberos: Network authentication for Windows domains and enterprise services (also uses UDP).
   - [x] • 110 – POP3: Downloads email from a mail server to a client.
-  - [ ] • 111 – RPCbind / Portmap: Maps Remote Procedure Call (RPC) services like NFS to dynamic ports (also uses UDP).
-  - [ ] • 135 – MS RPC: Microsoft Remote Procedure Call endpoint mapper.
-  - [ ] • 139 – NetBIOS Session: Legacy Windows file and printer sharing over NetBIOS.
+  - [x] • 135 – MS RPC: Microsoft Remote Procedure Call endpoint mapper.
+  - [x] • 139 – NetBIOS Session: Legacy Windows file and printer sharing over NetBIOS.
   - [x] • 143 – IMAP: Accesses and syncs email directly on a mail server.
   - [x] • 389 – LDAP: Queries and updates directory services like Active Directory.
   - [x] • 443 – HTTPS: Encrypted web traffic over TLS/SSL.
   - [x] • 445 – SMB (Microsoft-DS): Modern Windows file, printer, and shared resource access.
+  - [x] • 3389 – RDP: Remote Desktop Protocol for remote graphical access to Windows machines.
   - [ ] • 993 – IMAPS: IMAP encrypted with TLS/SSL.
   - [ ] • 995 – POP3S: POP3 encrypted with TLS/SSL.
   - [ ] • 3306 – MySQL: Default port for MySQL (and MariaDB) database connections.
-  - [x] • 3389 – RDP: Remote Desktop Protocol for remote graphical access to Windows machines.
+
 
 - [x] UDP
   - [x] • DNS (Domain Name System): Resolves domain names to IP addresses with quick query-and-response packets.
