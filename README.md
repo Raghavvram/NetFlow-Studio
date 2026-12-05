@@ -1,26 +1,27 @@
 ## Road Map
 
 - [ ] TCP
-  - [x] • 20 – FTP (Data): Transfers file data in active FTP mode.
-  - [x] • 21 – FTP (Control): Sends commands and manages FTP sessions.
+  - [x] • 22 – SFTP
+  - [x] • 21 – FTP
+  - [x] • 5900 – VNC
   - [x] • 22 – SSH: Encrypted remote login, command execution, and secure file transfers (SFTP/SCP).
   - [x] • 23 – Telnet: Unencrypted remote terminal access (mostly replaced by SSH).
   - [x] • 25 – SMTP: Routes and sends email between mail servers.
-  - [ ] • 53 – DNS: Resolves domain names to IP addresses (also uses UDP).
+  - [x] • 53 – DNS: Resolves domain names to IP addresses (also uses UDP).
   - [x] • 80 – HTTP: Unencrypted web traffic.
-  - [ ] • 88 – Kerberos: Network authentication for Windows domains and enterprise services (also uses UDP).
-  - [ ] • 110 – POP3: Downloads email from a mail server to a client.
+  - [x] • 88 – Kerberos: Network authentication for Windows domains and enterprise services (also uses UDP).
+  - [x] • 110 – POP3: Downloads email from a mail server to a client.
   - [ ] • 111 – RPCbind / Portmap: Maps Remote Procedure Call (RPC) services like NFS to dynamic ports (also uses UDP).
   - [ ] • 135 – MS RPC: Microsoft Remote Procedure Call endpoint mapper.
   - [ ] • 139 – NetBIOS Session: Legacy Windows file and printer sharing over NetBIOS.
   - [x] • 143 – IMAP: Accesses and syncs email directly on a mail server.
-  - [ ] • 389 – LDAP: Queries and updates directory services like Active Directory.
+  - [x] • 389 – LDAP: Queries and updates directory services like Active Directory.
   - [x] • 443 – HTTPS: Encrypted web traffic over TLS/SSL.
-  - [ ] • 445 – SMB (Microsoft-DS): Modern Windows file, printer, and shared resource access.
+  - [x] • 445 – SMB (Microsoft-DS): Modern Windows file, printer, and shared resource access.
   - [ ] • 993 – IMAPS: IMAP encrypted with TLS/SSL.
   - [ ] • 995 – POP3S: POP3 encrypted with TLS/SSL.
   - [ ] • 3306 – MySQL: Default port for MySQL (and MariaDB) database connections.
-  - [ ] • 3389 – RDP: Remote Desktop Protocol for remote graphical access to Windows machines.
+  - [x] • 3389 – RDP: Remote Desktop Protocol for remote graphical access to Windows machines.
 
 - [x] UDP
   - [x] • DNS (Domain Name System): Resolves domain names to IP addresses with quick query-and-response packets.
