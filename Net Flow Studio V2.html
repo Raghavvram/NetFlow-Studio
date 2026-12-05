@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>TCP + TLS 1.3, packet by packet</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{--bg:#f1f3ff;--pn:#fff;--ln:#cfd5f3;--tx:#171c3d;--dm:#5b6490;--dot:#d6dbf6;--c0:#c27800;--c1:#6d3df5;--c2:#00927a;--c3:#d62a55;--leth:#1c78d8;--lip:#0c9a63;--ltcp:#c27800;--lapp:#8d3fd1;--hx:#e9ecff;--sh:rgba(30,40,110,.18);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c0f20;--pn:#151a35;--ln:#2a3162;--tx:#e8ecff;--dm:#8b94cc;--dot:#1a2045;--c0:#ffb454;--c1:#b48cff;--c2:#4de3c1;--c3:#ff6b8b;--leth:#5cb3ff;--lip:#5eeaa6;--ltcp:#ffc15e;--lapp:#d3a4ff;--hx:#0f1330;--sh:rgba(0,0,0,.55)}}
+:root[data-theme=dark]{--bg:#0c0f20;--pn:#151a35;--ln:#2a3162;--tx:#e8ecff;--dm:#8b94cc;--dot:#1a2045;--c0:#ffb454;--c1:#b48cff;--c2:#4de3c1;--c3:#ff6b8b;--leth:#5cb3ff;--lip:#5eeaa6;--ltcp:#ffc15e;--lapp:#d3a4ff;--hx:#0f1330;--sh:rgba(0,0,0,.55)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 Sora,system-ui,sans-serif;background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:22px 22px}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:grid;grid-template-columns:minmax(150px,1fr) minmax(280px,2.2fr) minmax(150px,1fr);gap:12px;padding:12px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--ln)}
+.host{background:var(--pn);border:1px solid var(--ln);border-radius:18px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;box-shadow:0 8px 24px -14px var(--sh)}
+.host h2{margin:0;font-size:15px}.host .ic{font-size:22px}.host small{color:var(--dm)}
+.st{align-self:flex-start;font:500 12px "IBM Plex Mono",monospace;padding:2px 10px;border-radius:99px;border:1px solid var(--ln);background:var(--hx)}
+.st.pop{animation:pop .6s}@keyframes pop{0%{box-shadow:0 0 0 0 var(--c2);transform:scale(1.12)}100%{box-shadow:0 0 0 14px transparent;transform:none}}
+.mid{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mid h1{margin:0;font-size:17px;letter-spacing:-.01em}
+#cap{font-size:13px;color:var(--dm);min-height:40px}#cap b{color:var(--tx)}
+.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+button,select{font:inherit;background:var(--pn);color:var(--tx);border:1px solid var(--ln);border-radius:12px;padding:5px 12px;cursor:pointer}
+button:hover{border-color:var(--c1)}button:focus-visible,select:focus-visible,.pill:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+#play{background:var(--c1);border-color:var(--c1);color:#fff;font-weight:600;min-width:84px;animation:beat 1.6s infinite}#play.on{animation:none}
+@keyframes beat{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--c1) 25%,transparent)}}
+label{font-size:12px;color:var(--dm);display:flex;align-items:center;gap:6px}.pop2{animation:sl .5s}@keyframes sl{from{opacity:0;transform:translateX(-14px)}}
+#bar{display:flex;gap:3px;flex:1;min-width:120px}#bar i{flex:1;height:6px;border-radius:3px;background:var(--ln);transition:.3s}#bar i.on{background:var(--c);box-shadow:0 0 8px var(--c)}
+main{max-width:1040px;margin:0 auto;padding:10px 8px 80px}svg{width:100%;height:auto;display:block;overflow:visible}
+.band{fill:var(--c);fill-opacity:.07;stroke:var(--c);stroke-opacity:.3}.bt{fill:var(--c);font:600 13px Sora,sans-serif;text-anchor:middle}
+.lane{stroke:var(--dm);stroke-width:2;stroke-dasharray:3 7;opacity:.6;transition:.6s}
+svg.s1 .lane{stroke:var(--c1);stroke-dasharray:none;opacity:1}svg.s2 .lane{stroke:var(--c2);stroke-width:4;stroke-dasharray:none;opacity:1;filter:drop-shadow(0 0 6px var(--c2))}
+.ghost{stroke:var(--c);stroke-opacity:.28;stroke-dasharray:4 6;stroke-width:1.5}.live{stroke:var(--c);stroke-width:3;stroke-linecap:round}
+.dot{fill:var(--c);filter:drop-shadow(0 0 8px var(--c))}.halo{fill:var(--c);opacity:.2}.tick{fill:var(--dm)}
+.pill{cursor:pointer;opacity:.45;transition:opacity .4s}.pill rect{fill:var(--pn);stroke:var(--c);stroke-width:1.5;transition:.2s}
+.pill.done{opacity:1}.pill.done rect{filter:drop-shadow(0 4px 10px var(--sh))}.pill:hover,.pill:focus-visible{opacity:1}.pill:hover rect{fill:color-mix(in srgb,var(--c) 14%,var(--pn))}
+.pn{font:600 13px Sora,sans-serif;fill:var(--tx)}.ps{font:11px "IBM Plex Mono",monospace;fill:var(--dm)}.pa{font:700 14px Sora;fill:var(--c)}
+.rip{fill:none;stroke:var(--c);stroke-width:2;animation:rip .9s forwards}@keyframes rip{from{r:6;opacity:.9}to{r:48;opacity:0}}
+#tip{position:fixed;z-index:60;pointer-events:none;width:310px;background:var(--pn);border:1px solid var(--ln);border-top:3px solid var(--c);border-radius:14px;padding:10px 12px;box-shadow:0 18px 40px -12px var(--sh);opacity:0;transform:translateY(6px);transition:opacity .15s,transform .15s}
+#tip.on{opacity:1;transform:none}#tip h3{margin:0 0 2px;font-size:14px}#tip p{margin:2px 0 8px;color:var(--dm);font-size:12.5px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font:12px "IBM Plex Mono",monospace}.kv span:nth-child(odd){color:var(--dm)}#tip em{display:block;margin-top:8px;font-size:11.5px;color:var(--c);font-style:normal}
+#back{position:fixed;inset:0;background:#0007;opacity:0;pointer-events:none;transition:.3s;z-index:70}#back.on{opacity:1;pointer-events:auto}
+#dr{position:fixed;top:0;right:0;bottom:0;width:min(700px,100vw);z-index:80;background:var(--bg);border-left:1px solid var(--ln);transform:translateX(104%);transition:transform .45s cubic-bezier(.2,.8,.2,1);overflow:auto;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px));box-shadow:-20px 0 50px -20px var(--sh)}#dr.on{transform:none}
+.dh{display:flex;gap:8px;align-items:center;margin-bottom:10px}.dh h2{margin:0;font-size:20px;flex:1}.dh .x{font-size:18px}
+.sum{display:grid;grid-template-columns:auto auto 1fr 1fr auto auto;gap:4px 10px;font:12px "IBM Plex Mono",monospace;background:var(--pn);border:1px solid var(--ln);border-left:4px solid var(--c);border-radius:10px;padding:8px 10px;overflow-x:auto}.sum b{color:var(--dm);font-weight:500}.sum .inf{grid-column:1/-1;color:var(--tx);font-size:12.5px;word-break:break-word}
+h4{margin:16px 0 6px;font-size:13px;color:var(--dm);font-weight:600}
+.nest{border:2px solid var(--lc);border-radius:12px;padding:6px 8px 8px;background:color-mix(in srgb,var(--lc) 7%,transparent);font-size:12px;transition:.2s;cursor:pointer}.nest>b{display:block;margin-bottom:5px;color:var(--lc)}.nest.on{background:color-mix(in srgb,var(--lc) 22%,transparent);box-shadow:0 0 18px -4px var(--lc)}
+.nest .nest{margin-top:2px}.nest small{color:var(--dm);font-weight:400}
+.tree{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:6px;font:12.5px/1.55 "IBM Plex Mono",monospace}
+.tree details{margin-left:14px}.tree>details{margin-left:0;border-left:3px solid var(--lc);padding-left:6px;margin-bottom:4px;transition:.2s}.tree>details.on{background:color-mix(in srgb,var(--lc) 14%,transparent)}
+.tree summary{cursor:pointer;padding:1px 4px;border-radius:5px}.tree summary:hover{background:var(--hx)}.r{margin-left:18px;padding:0 4px;word-break:break-word}.k{color:var(--dm)}.k:after{content:": "}
+.hex{background:var(--hx);border:1px solid var(--ln);border-radius:12px;padding:10px;font:12px/1.7 "IBM Plex Mono",monospace;overflow-x:auto;white-space:pre}
+.b{transition:opacity .2s}.b[data-l=eth]{color:var(--leth)}.b[data-l=ip]{color:var(--lip)}.b[data-l=tcp]{color:var(--ltcp)}.b[data-l=app]{color:var(--lapp)}
+.hex.dim .b{opacity:.2}.hex.dim .b.hl{opacity:1;font-weight:600;background:color-mix(in srgb,currentColor 18%,transparent);border-radius:3px}.off{color:var(--dm)}
+@media(max-width:760px){header{grid-template-columns:1fr 1fr}.mid{grid-column:1/-1;order:3}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header>
+<div class="host"><span class="ic">💻</span><h2>Client</h2><small class="mono" id="ac">192.168.1.20 : 51514</small><span class="st mono" id="sc">CLOSED</span><small id="kc">keys: none</small></div>
+<div class="mid"><h1 id="ttl">TCP + TLS 1.3, packet by packet</h1><div class="ctl"><label>Transport <select id="tr"></select></label><label id="apl">Application <select id="ap"></select></label></div><div id="cap">Press Play to send the first packet. You can also hover any packet for a summary and click it for the full PDU.</div>
+<div class="ctl"><button id="rs" title="Restart">⏮</button><button id="pv" title="Previous packet">◀</button><button id="play">▶ Play</button><button id="nx" title="Next packet">▶|</button>
+<select id="sp" aria-label="Speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><div id="bar"></div></div></div>
+<div class="host" style="text-align:right;align-items:flex-end"><span class="ic">🖥️</span><h2>Server</h2><small class="mono" id="as">93.184.216.34 : 443</small><span class="st mono" id="ss">LISTEN</span><small id="ks">keys: none</small></div>
+</header>
+<main><div id="stage"></div></main>
+<div id="tip"></div><div id="back"></div><aside id="dr" aria-label="Packet details"></aside>
+<script>
+const $=s=>document.querySelector(s),CI=1805230096,SI=3320442817,E=['ESTABLISHED','ESTABLISHED'];
+let PHN,P,T,ST0,DEF;
+
+const R=(t,v,len,title,f,x={})=>({t,v,len,title,f,...x});
+const enc=(n,d)=>[['Opaque Type','Application Data (23)'],['Version','TLS 1.2 (0x0303) legacy'],['Length',''+n],['Encrypted Application Data',n+' bytes of AEAD ciphertext'],...d.map(x=>['Decrypted: '+x[0],x[1]])];
+const CCS=R(20,0x0303,1,'Change Cipher Spec Protocol (compatibility)',[['Change Cipher Spec Message','1']]);
+const TLSP=[
+{p:0,d:'c',f:'S',n:'SYN',tip:'The client asks to open a connection and proposes its initial sequence number (ISN) plus TCP options.',hl:[['ISN','1805230096'],['MSS','1460'],['Window scale','7 (×128)'],['SACK','permitted']],st:['SYN_SENT','SYN_RCVD']},
+{p:0,d:'s',f:'SA',n:'SYN-ACK',tip:'The server agrees, picks its own ISN and acknowledges the client ISN + 1.',hl:[['ISN','3320442817'],['Ack','client ISN + 1']],st:['ESTABLISHED','SYN_RCVD']},
+{p:0,d:'c',f:'A',n:'ACK',tip:'The client acknowledges the server ISN. The TCP connection is open, but no data has moved yet.',hl:[['Ack','server ISN + 1']],st:E},
+{p:1,d:'c',f:'PA',n:'ClientHello',proto:'TLSv1.3',info:'Client Hello (SNI=example.com)',tip:'The client starts TLS: offered ciphers and versions, the server name (SNI) and its key share, an x25519 public key.',hl:[['SNI','example.com'],['Ciphers','AES-128-GCM, AES-256-GCM, ChaCha20'],['Key share','x25519']],st:E,rec:[R(22,0x0301,512,'Handshake Protocol: Client Hello',[['Handshake Type','Client Hello (1)'],['Length','508'],['Version','TLS 1.2 (0x0303) legacy field'],['Random','32 bytes'],['Session ID Length','32 (legacy compatibility)'],['Cipher Suites (3)','TLS_AES_128_GCM_SHA256 (0x1301), TLS_AES_256_GCM_SHA384 (0x1302), TLS_CHACHA20_POLY1305_SHA256 (0x1303)'],['Compression Methods','null (0)'],['Extension: server_name','example.com'],['Extension: supported_versions','TLS 1.3 (0x0304)'],['Extension: supported_groups','x25519, secp256r1'],['Extension: signature_algorithms','ecdsa_secp256r1_sha256, rsa_pss_rsae_sha256'],['Extension: key_share','x25519, 32 byte public key'],['Extension: ALPN','http/1.1'],['Extension: psk_key_exchange_modes','psk_dhe_ke']],{h:1})]},
+{p:1,d:'s',f:'PA',n:'ServerHello',proto:'TLSv1.3',info:'Server Hello, Change Cipher Spec',tip:'The server picks the cipher and sends its own key share. Both sides can now derive the handshake keys. Everything after this is encrypted.',hl:[['Cipher','TLS_AES_128_GCM_SHA256'],['Key share','x25519'],['Version','TLS 1.3']],st:E,rec:[R(22,0x0303,122,'Handshake Protocol: Server Hello',[['Handshake Type','Server Hello (2)'],['Length','118'],['Version','TLS 1.2 (0x0303) legacy field'],['Random','32 bytes'],['Session ID','echo of the client value'],['Cipher Suite','TLS_AES_128_GCM_SHA256 (0x1301)'],['Compression Method','null (0)'],['Extension: supported_versions','TLS 1.3 (0x0304)'],['Extension: key_share','x25519, 32 byte public key']],{h:2}),CCS]},
+{p:1,d:'s',f:'A',n:'Server flight (encrypted)',proto:'TLSv1.3',info:'Application Data (EncryptedExtensions, Certificate, CertificateVerify, Finished)',tip:'Encrypted with handshake keys: the server certificate, a signature proving it owns the key, and its Finished MAC. On the wire it looks like opaque application data.',hl:[['Visible type','Application Data'],['Inside','EncExt, Cert, Verify, Finished']],st:E,rec:[R(23,0x0303,1443,'Application Data Protocol (encrypted handshake)',enc(1443,[['EncryptedExtensions','ALPN http/1.1'],['Certificate','example.com chain (ECDSA P-256)'],['CertificateVerify','signature over the transcript hash'],['Finished','HMAC over the transcript']]),{enc:1})]},
+{p:1,d:'c',f:'PA',n:'Client Finished',proto:'TLSv1.3',info:'Change Cipher Spec, Application Data',tip:'The client verifies the certificate and sends its own Finished. The handshake is done and both sides switch to application keys.',hl:[['Inside','Finished (MAC)'],['Next','application keys']],st:E,rec:[CCS,R(23,0x0303,53,'Application Data Protocol (encrypted handshake)',enc(53,[['Finished','HMAC over the full handshake transcript']]),{enc:1})]},
+{p:2,d:'c',f:'PA',n:'HTTP request',proto:'TLSv1.3',info:'Application Data',tip:'An HTTP request, encrypted with the application traffic key. A sniffer sees only ciphertext and its length.',hl:[['Plaintext','GET /hello HTTP/1.1'],['Host','example.com']],st:E,rec:[R(23,0x0303,95,'Application Data Protocol: http',enc(95,[['HTTP','GET /hello HTTP/1.1\\r\\nHost: example.com\\r\\nUser-Agent: curl/8.4\\r\\nAccept: */*\\r\\n\\r\\n']]),{enc:1})]},
+{p:2,d:'s',f:'PA',n:'HTTP response',proto:'TLSv1.3',info:'Application Data',tip:'The server replies with the encrypted HTTP response. Large bodies are split across several TCP segments.',hl:[['Plaintext','HTTP/1.1 200 OK'],['Type','text/html']],st:E,rec:[R(23,0x0303,1443,'Application Data Protocol: http',enc(1443,[['HTTP','HTTP/1.1 200 OK\\r\\nContent-Type: text/html\\r\\nContent-Length: 1256\\r\\n\\r\\n<!doctype html>…']]),{enc:1})]},
+{p:3,d:'c',f:'PA',n:'close_notify',proto:'TLSv1.3',info:'Application Data (Alert)',tip:'A TLS alert telling the server this side is done sending. It stops truncation attacks, because the peer knows the close was intentional.',hl:[['Level','warning (1)'],['Description','close_notify (0)']],st:E,rec:[R(23,0x0303,19,'Application Data Protocol: encrypted Alert',enc(19,[['Alert','Level: Warning (1), Description: Close Notify (0)']]),{enc:1})]},
+{p:3,d:'c',f:'FA',n:'FIN, ACK',tip:'The client has no more data and starts closing TCP. It moves to FIN_WAIT_1.',hl:[['Flags','FIN, ACK']],st:['FIN_WAIT_1','CLOSE_WAIT']},
+{p:3,d:'s',f:'A',n:'ACK',tip:'The server acknowledges the FIN. The client side is closed but the server may still send data.',hl:[['Ack','FIN seq + 1']],st:['FIN_WAIT_2','CLOSE_WAIT']},
+{p:3,d:'s',f:'FA',n:'FIN, ACK',tip:'The server finishes sending and closes its side too.',hl:[['Flags','FIN, ACK']],st:['TIME_WAIT','LAST_ACK']},
+{p:3,d:'c',f:'A',n:'ACK',tip:'The final ACK. The server closes at once, the client waits in TIME_WAIT (about 2×MSL) to absorb stray packets.',hl:[['Ack','server FIN + 1']],st:['TIME_WAIT','CLOSED']}];
+// sequence bookkeeping
+function prep(){let cs=CI,ss=SI;
+P.forEach((p,i)=>{p.len=p.rec?p.rec.reduce((a,r)=>a+5+r.len,0):(p.pay?p.pay.length:0);const c=p.d==='c',x=p.f.includes('S')||p.f.includes('F')?1:0;
+p.seq=c?cs:ss;p.ack=p.f.includes('A')?(c?ss:cs):0;if(c)cs+=p.len+x;else ss+=p.len+x;p.proto=p.proto||'TCP';
+p.fn=[...'SFPA'].filter(k=>p.f.includes(k)).map(k=>({S:'SYN',F:'FIN',P:'PSH',A:'ACK'})[k]);p.win=p.f==='S'?64240:p.d==='c'?502:235;});}
+const rel=(p,k)=>k==='seq'?p.seq-(p.d==='c'?CI:SI):p.ack?p.ack-(p.d==='c'?SI:CI):0;
+const rnd=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const fill=(n,s)=>{const r=rnd(s+11);return Array.from({length:n},()=>r()*256|0)};
+const hx=(n,w=2)=>(n>>>0).toString(16).padStart(w,'0'),be=(n,w)=>Array.from({length:w},(_,i)=>(n/2**(8*(w-1-i)))&255);
+const CM=[0x3c,0x22,0xfb,0x7a,0x91,0x0e],RM=[0x9c,0x3d,0xcf,0x1e,0x44,0x80],CIP=[192,168,1,20],SIP=[93,184,216,34],mac=a=>a.map(x=>hx(x)).join(':');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const info=p=>p.info||`${p.sp} → ${p.dp} [${p.fn.join(', ')}] Seq=${rel(p,'seq')} Ack=${rel(p,'ack')} Win=${p.win} Len=${p.len}`;
+function build(i){const p=P[i],c=p.d==='c',sp=p.sp,dp=p.dp,r=rnd(i*31+5);let pl=[];
+(p.rec||[]).forEach((x,k)=>{pl.push(x.t,x.v>>8,x.v&255,x.len>>8,x.len&255);const b=fill(x.len,i*7+k);if(x.h){b[0]=x.h;b[1]=0;b[2]=(x.len-4)>>8;b[3]=(x.len-4)&255;b[4]=3;b[5]=3}if(x.t===20)b[0]=1;pl.push(...b)});
+if(p.pay)pl=[...p.pay].map(c=>c.charCodeAt(0));const syn=p.f==='S'||p.f==='SA',hl=p.tr!=='tcp'?8:syn?40:32,tsv=0x4c8f1a00+i*37,tot=20+hl+pl.length,ipid=r()*65535|0,ck=r()*65535|0,ck2=r()*65535|0,ttl=c?64:56;
+let bits=0;[['F',1],['S',2],['P',8],['A',16]].forEach(([k,v])=>{if(p.f.includes(k))bits|=v});
+const opts=syn?[2,4,5,0xb4,4,2,8,10,...be(tsv,4),...be(p.f==='SA'?tsv-9:0,4),1,3,3,7]:[1,1,8,10,...be(tsv,4),...be(tsv-9,4)];
+const eth=[...(c?RM:CM),...(c?CM:RM),8,0],sip=p.sip,dip=p.dip;
+const ip=[0x45,0,...be(tot,2),...be(ipid,2),0x40,0,ttl,p.tr==='udp'?17:p.tr==='icmp'?1:6,...be(ck,2),...sip,...dip];
+const tcp=p.tr==='udp'?[...be(sp,2),...be(dp,2),...be(8+pl.length,2),...be(ck2,2)]:p.tr==='icmp'?[p.it,0,...be(ck2,2),...be(0x1a2b,2),...be(i+1,2)]:[...be(sp,2),...be(dp,2),...be(p.seq,4),...be(p.ack,4),(hl/4)<<4,bits,...be(p.win,2),...be(ck2,2),0,0,...opts];
+const bytes=[...eth,...ip,...tcp,...pl],tl=34+hl;
+const L=[{k:'frame',c:'var(--tx)',s:`Frame ${i+1}: ${bytes.length} bytes on wire (${bytes.length*8} bits), ${bytes.length} bytes captured`,rows:[['Arrival Time','Time since first packet: '+T[i].toFixed(6)+' s'],['Frame Number',''+(i+1)],['Frame Length',bytes.length+' bytes'],['Protocols in frame','eth:ethertype:ip:'+p.tr+(p.rec?':tls':p.ar?':'+p.proto.toLowerCase():'')]]},
+{k:'eth',c:'var(--leth)',s:`Ethernet II, Src: ${mac(c?CM:RM)}, Dst: ${mac(c?RM:CM)}`,rows:[['Destination',mac(c?RM:CM)+(c?' (default gateway)':'')],['Source',mac(c?CM:RM)+(c?'':' (default gateway)')],['Type','IPv4 (0x0800)']]},
+{k:'ip',c:'var(--lip)',s:`Internet Protocol Version 4, Src: ${sip.join('.')}, Dst: ${dip.join('.')}`,rows:[['Version','4'],['Header Length','20 bytes (5)'],['Differentiated Services','0x00 (DSCP: CS0, ECN: Not-ECT)'],['Total Length',''+tot],['Identification','0x'+hx(ipid,4)],['Flags',"0x40, Don't fragment"],['Fragment Offset','0'],['Time to Live',''+ttl],['Protocol',p.tr==='udp'?'UDP (17)':p.tr==='icmp'?'ICMP (1)':'TCP (6)'],['Header Checksum','0x'+hx(ck,4)+' [unverified]'],['Source Address',sip.join('.')],['Destination Address',dip.join('.')]]},
+{k:'tcp',c:'var(--ltcp)',s:`Transmission Control Protocol, Src Port: ${sp}, Dst Port: ${dp}, Seq: ${rel(p,'seq')}, Ack: ${rel(p,'ack')}, Len: ${p.len}`,rows:[['Source Port',''+sp],['Destination Port',''+dp],['Sequence Number (relative)',''+rel(p,'seq')],['Sequence Number (raw)',''+p.seq],['Next Sequence Number',''+(rel(p,'seq')+p.len+(syn||p.f.includes('F')?1:0))],['Acknowledgment Number',''+rel(p,'ack')+(p.ack?' (raw '+p.ack+')':'')],['Header Length',hl+' bytes ('+hl/4+')'],['Flags','0x'+hx(bits,3)+' ('+p.fn.join(', ')+')',[['Acknowledgment',bits&16],['Push',bits&8],['Reset',0],['Syn',bits&2],['Fin',bits&1]].map(x=>[x[0],x[1]?'Set':'Not set'])],['Window',p.win+(syn?'':' (calculated: '+p.win*128+')')],['Checksum','0x'+hx(ck2,4)+' [unverified]'],['Urgent Pointer','0'],['Options',(hl-20)+' bytes',syn?[['Maximum segment size','1460 bytes'],['SACK permitted',''],['Timestamps','TSval '+tsv+', TSecr '+(p.f==='SA'?tsv-9:0)],['No-Operation (NOP)',''],['Window scale','7 (multiply by 128)']]:[['No-Operation (NOP)',''],['No-Operation (NOP)',''],['Timestamps','TSval '+tsv+', TSecr '+(tsv-9)]]]]}];
+if(p.tr==='udp')L[3]={k:'tcp',c:'var(--ltcp)',s:`User Datagram Protocol, Src Port: ${sp}, Dst Port: ${dp}`,rows:[['Source Port',''+sp],['Destination Port',''+dp],['Length',''+(8+pl.length)],['Checksum','0x'+hx(ck2,4)+' [unverified]'],['UDP payload',pl.length+' bytes']]};
+if(p.tr==='icmp')L[3]={k:'tcp',c:'var(--ltcp)',s:'Internet Control Message Protocol',rows:[['Type',p.it?'8 (Echo request)':'0 (Echo reply)'],['Code','0'],['Checksum','0x'+hx(ck2,4)+' [unverified]'],['Identifier','0x1a2b'],['Sequence Number',''+(i+1)]]};
+if(p.ar)L.push({k:'app',c:'var(--lapp)',s:`${p.at}, ${p.len} bytes`,rows:p.ar});
+if(p.rec)L.push({k:'app',c:'var(--lapp)',s:`Transport Layer Security, ${p.rec.length} record${p.rec.length>1?'s':''}, ${p.len} bytes`,rows:p.rec.map(x=>['TLSv1.3 Record Layer: '+x.title,'',[['Content Type',({22:'Handshake',23:'Application Data',20:'Change Cipher Spec'})[x.t]+' ('+x.t+')'],['Version',x.v===0x0301?'TLS 1.0 (0x0301) legacy':'TLS 1.2 (0x0303) legacy'],['Length',''+x.len],...x.f]])});
+return{L,bytes,lay:n=>n<14?'eth':n<34?'ip':n<tl?'tcp':'app',tl}}
+const W=1000,XL=130,XR=870,RH=64;let SV,G,H;function mount(){let y=16,bands='';G=[];
+PHN.forEach((ph,k)=>{const top=y;y+=42;P.forEach((p,i)=>{if(p.p===k){G[i]={y0:y,y1:y+34};y+=RH}});bands+=`<rect class="band" style="--c:var(--c${k})" x="12" y="${top}" width="976" height="${y-top}" rx="18"/><text class="bt" style="--c:var(--c${k})" x="500" y="${top+26}">${ph}</text>`;y+=14});
+H=y;let sv=`<svg id="sv" viewBox="0 0 ${W} ${H}" class="s0">${bands}<line class="lane" x1="${XL}" y1="0" x2="${XL}" y2="${H}"/><line class="lane" x1="${XR}" y1="0" x2="${XR}" y2="${H}"/>`,pills='';
+P.forEach((p,i)=>{const g=G[i],c=p.d==='c',x1=c?XL:XR,x2=c?XR:XL,my=(g.y0+g.y1)/2,s=`style="--c:var(--c${p.p})"`;
+sv+=`<g ${s}><circle class="tick" r="3" cx="${x1}" cy="${g.y0}"/><circle class="tick" r="3" cx="${x2}" cy="${g.y1}"/><line class="ghost" x1="${x1}" y1="${g.y0}" x2="${x2}" y2="${g.y1}"/><line class="live" id="L${i}" x1="${x1}" y1="${g.y0}" x2="${x1}" y2="${g.y0}"/><circle class="halo" id="H${i}" r="16" opacity="0"/><circle class="dot" id="D${i}" r="6" opacity="0"/></g>`;
+pills+=`<g class="pill" tabindex="0" role="button" data-i="${i}" ${s} transform="translate(500 ${my})" aria-label="Packet ${i+1}: ${p.n}"><rect x="-125" y="-16" width="250" height="32" rx="16"/><text class="pa" x="-108" y="5">${c?'→':'←'}</text><text class="pn" x="-88" y="5">${p.n}</text><text class="ps" x="108" y="4" text-anchor="end">Len ${p.len}</text></g>`});
+$('#stage').innerHTML=sv+pills+'</svg>';
+// move pills inside svg
+SV=$('#sv');SV.querySelectorAll('.pill').forEach(n=>SV.appendChild(n));
+$('#bar').innerHTML=P.map((p,i)=>`<i style="--c:var(--c${p.p})"></i>`).join('');}
+// playback
+let cur=0,prog=0,mode='idle',gap=0,last=0;const pt=(i,t)=>{const g=G[i],c=P[i].d==='c',x1=c?XL:XR,x2=c?XR:XL;return[x1+(x2-x1)*t,g.y0+(g.y1-g.y0)*t]};
+function setLine(i,t){const[x,y]=pt(i,t),L=$('#L'+i),D=$('#D'+i),Hh=$('#H'+i);L.setAttribute('x2',x);L.setAttribute('y2',y);[D,Hh].forEach(e=>{e.setAttribute('cx',x);e.setAttribute('cy',y);e.setAttribute('opacity',t>0&&t<1?(e===D?1:.2):0)})}
+function hosts(n){const p=P[n-1],s=p?p.st:ST0,sec=p?p.sec:0;[['sc',0],['ss',1]].forEach(([id,k])=>{const e=$('#'+id);if(e.textContent!==s[k]){e.textContent=s[k];e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop')}});
+const kt=['keys: none','handshake keys','application keys 🔒','keys discarded'][sec];$('#kc').textContent=$('#ks').textContent=kt;SV.setAttribute('class','s'+Math.min(sec,2)*(sec<3?1:0));
+document.querySelectorAll('#bar i').forEach((b,k)=>b.classList.toggle('on',k<n))}
+function cap(i){const p=P[i];$('#cap').innerHTML=`<b style="color:var(--c${p.p})">Packet ${i+1}: ${p.n}</b> ${p.d==='c'?'client → server':'server → client'}. ${p.tip}`}
+function follow(i){const r=SV.getBoundingClientRect(),k=r.width/W,top=r.top+scrollY+G[i].y0*k-innerHeight*.5;scrollTo({top,behavior:'smooth'})}
+function done(i){setLine(i,1);$('#L'+i).setAttribute('x2',pt(i,1)[0]);document.querySelector(`.pill[data-i="${i}"]`).classList.add('done')}
+function ripple(i){const[x,y]=pt(i,1),e=document.createElementNS('http://www.w3.org/2000/svg','circle');e.setAttribute('class','rip');e.setAttribute('cx',x);e.setAttribute('cy',y);e.style.setProperty('--c',`var(--c${P[i].p})`);SV.appendChild(e);setTimeout(()=>e.remove(),950)}
+function show(n){cur=n;prog=0;gap=0;P.forEach((p,i)=>{if(i<n)done(i);else{setLine(i,0);document.querySelector(`.pill[data-i="${i}"]`).classList.remove('done')}});hosts(n);if(n)cap(n-1)}
+function tick(ts){const dt=Math.min(50,ts-last),sp=+$('#sp').value;last=ts;
+if(mode!=='idle'&&cur<P.length){if(gap>0)gap-=dt*sp;else{if(prog===0){cap(cur);follow(cur)}prog+=dt*sp/1500;setLine(cur,Math.min(prog,1));
+if(prog>=1){done(cur);ripple(cur);cur++;hosts(cur);prog=0;gap=320;if(mode==='step')mode='idle'}}}
+if(cur>=P.length&&mode!=='idle')mode='idle';const pb=$('#play');pb.textContent=mode==='play'?'❚❚ Pause':cur>=P.length?'↻ Replay':'▶ Play';pb.classList.toggle('on',mode==='play');requestAnimationFrame(tick)}
+$('#play').onclick=()=>{if(mode==='play')mode='idle';else{if(cur>=P.length)show(0);mode='play'}};
+$('#nx').onclick=()=>{if(cur<P.length&&mode==='idle')mode='step'};
+$('#pv').onclick=()=>{mode='idle';show(Math.max(0,(prog>0?cur:cur-1)))};
+$('#rs').onclick=()=>{mode='idle';show(0);scrollTo({top:0,behavior:'smooth'})};
+requestAnimationFrame(t=>{last=t;tick(t)});
+// tooltip
+const tip=$('#tip');
+function kv(p){const rows=[...(p.tr==='tcp'?[['Flags',p.fn.join(', ')],['Seq / Ack',rel(p,'seq')+' / '+rel(p,'ack')]]:p.tr==='udp'?[['Ports',p.sp+' → '+p.dp]]:[]),['Length',p.len+' bytes'],...p.hl];return rows.map(r=>`<span>${r[0]}</span><span>${esc(r[1])}</span>`).join('')}
+$('#stage').addEventListener('mousemove',e=>{const n=e.target.closest('.pill');if(!n){tip.classList.remove('on');return}const i=+n.dataset.i,p=P[i];tip.style.setProperty('--c',`var(--c${p.p})`);
+tip.innerHTML=`<h3>${i+1}. ${p.n} <span class="k" style="font-weight:400">${p.proto}</span></h3><p>${p.tip}</p><div class="kv">${kv(p)}</div><em>Click to open the full PDU</em>`;tip.classList.add('on');
+tip.style.left=Math.min(e.clientX+16,innerWidth-326)+'px';tip.style.top=Math.min(e.clientY+16,innerHeight-tip.offsetHeight-12)+'px'});
+$('#stage').addEventListener('mouseleave',()=>tip.classList.remove('on'));
+// drawer
+const dr=$('#dr'),bk=$('#back');let open_=-1;
+const rowH=(r)=>r[2]?`<details><summary><span class="k">${esc(r[0])}</span>${esc(r[1])}</summary>${r[2].map(rowH).join('')}</details>`:`<div class="r"><span class="k">${esc(r[0])}</span>${esc(r[1])}</div>`;
+function openPDU(i){open_=i;tip.classList.remove('on');const p=P[i],b=build(i),c=p.d==='c',col=`var(--c${p.p})`,shown=b.bytes.slice(0,192);
+const nest=(L)=>{const g=k=>L.find(x=>x.k===k);const a=g('app');return`<div class="nest" data-l="eth" style="--lc:var(--leth)"><b>Ethernet II <small>14 B header · layer 2</small></b><div class="nest" data-l="ip" style="--lc:var(--lip)"><b>IPv4 <small>20 B header · layer 3</small></b><div class="nest" data-l="tcp" style="--lc:var(--ltcp)"><b>${p.tr.toUpperCase()} <small>${b.tl-34} B header · layer 4</small></b>${a?`<div class="nest" data-l="app" style="--lc:var(--lapp)"><b>${p.rec?'TLS record'+(p.rec.length>1?'s':''):p.proto} <small>${p.len} B payload</small></b></div>`:'<small>no payload (control segment)</small>'}</div></div></div>`};
+let hex='';for(let o=0;o<shown.length;o+=16){const row=shown.slice(o,o+16);hex+=`<span class="off">${hx(o,4)}  </span>`+row.map((v,j)=>`<span class="b" data-l="${b.lay(o+j)}">${hx(v)}</span>${j===7?'  ':' '}`).join('')+' '.repeat((16-row.length)*3)+' '+row.map((v,j)=>`<span class="b" data-l="${b.lay(o+j)}">${v>31&&v<127?esc(String.fromCharCode(v)):'.'}</span>`).join('')+'\n'}
+if(b.bytes.length>192)hex+=`<span class="off">… ${b.bytes.length-192} more bytes not shown</span>`;
+dr.style.setProperty('--c',col);
+dr.innerHTML=`<div class="dh"><h2 style="color:${col}">${i+1}. ${p.n}</h2><button id="dp" ${i?'':'disabled'}>◀</button><button id="dn" ${i<P.length-1?'':'disabled'}>▶</button><button class="x" id="dx" aria-label="Close">✕</button></div>
+<div class="sum" style="--c:${col}"><b>No.</b><b>Time</b><b>Source</b><b>Destination</b><b>Protocol</b><b>Length</b><span>${i+1}</span><span>${T[i].toFixed(6)}</span><span>${p.sip.join('.')}</span><span>${p.dip.join('.')}</span><span>${p.proto}</span><span>${b.bytes.length}</span><span class="inf">${esc(info(p))}</span></div>
+<h4>Encapsulation: how the layers wrap each other (click a layer)</h4>${nest(b.L)}
+<h4>Packet details (hover a layer to see its bytes)</h4><div class="tree">${b.L.map(l=>`<details data-l="${l.k}" style="--lc:${l.c}" ${l.k==='tcp'||l.k==='app'?'open':''}><summary>${esc(l.s)}</summary>${l.rows.map(rowH).join('')}</details>`).join('')}</div>
+<h4>Packet bytes</h4><div class="hex" id="hex">${hex}</div>`;
+dr.classList.add('on');bk.classList.add('on');dr.scrollTop=0;
+$('#dx').onclick=closePDU;$('#dp').onclick=()=>openPDU(i-1);$('#dn').onclick=()=>openPDU(i+1)}
+function closePDU(){dr.classList.remove('on');bk.classList.remove('on')}
+function hl(k){const h=$('#hex');if(!h)return;h.classList.toggle('dim',!!k);h.querySelectorAll('.b').forEach(e=>e.classList.toggle('hl',!!k&&(k==='frame'||e.dataset.l===k)));dr.querySelectorAll('.nest,.tree>details').forEach(e=>e.classList.toggle('on',!!k&&e.dataset.l===k))}
+dr.addEventListener('mouseover',e=>{const t=e.target.closest('[data-l]');hl(t?t.dataset.l:null)});dr.addEventListener('mouseleave',()=>hl(null));
+$('#stage').addEventListener('click',e=>{const n=e.target.closest('.pill');if(n)openPDU(+n.dataset.i)});
+$('#stage').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const n=e.target.closest('.pill');if(n){e.preventDefault();openPDU(+n.dataset.i)}}});
+bk.onclick=closePDU;
+addEventListener('keydown',e=>{if(e.key==='Escape')closePDU();if(dr.classList.contains('on')){if(e.key==='ArrowLeft'&&open_>0)openPDU(open_-1);if(e.key==='ArrowRight'&&open_<P.length-1)openPDU(open_+1)}});
+// ===== protocol library =====
+const z=n=>'\0'.repeat(n),rb=(n,s)=>String.fromCharCode(...fill(n,s)),ip4=a=>String.fromCharCode(...a);
+const HS=TLSP.slice(0,3),FN=TLSP.slice(10);
+const A=(p,d,n,pay,tip,hl,x)=>({p,d,f:'PA',n,pay,tip,hl:hl||[],info:n,...x});
+const U=(p,d,n,pay,tip,hl,x)=>({p,d,n,pay,tip,hl:hl||[],info:n,...x});
+const dlg=(p,L,sc)=>L.map(l=>A(p,l[0],l[1],l[2],l[3],l[4],sc?{sc}:{}));
+const mk=(ph,mid,sc)=>({ph:['TCP three-way handshake',...ph,'Connection teardown'],pk:[...HS,...mid,...FN.map(x=>({...x,p:ph.length+1,sc}))]});
+const se=(d,n,len,tip,dec)=>A(2,d,n,rb(len,len),tip,[['Encrypted','yes (AEAD)'],['Length',len+' B']],{sc:2,ar:[['Packet Length','encrypted and authenticated'],['Encrypted Payload',(len-16)+' bytes of ciphertext'],['MAC','16 byte authentication tag'],['Decrypted: contents',dec]]});
+const kx=[
+A(1,'c','Banner (SSH-2.0)','SSH-2.0-OpenSSH_9.6\r\n','Both sides announce their version in plain text.',[['Software','OpenSSH_9.6']]),
+A(1,'s','Banner (SSH-2.0)','SSH-2.0-OpenSSH_9.2p1\r\n','The server banner. Everything after this is binary SSH packets.',[['Software','OpenSSH_9.2']]),
+...['c','s'].map(d=>A(1,d,'KEXINIT','\x00\x00\x00\x6c\x08\x14'+rb(16,5)+'curve25519-sha256,ssh-ed25519,aes256-gcm@openssh.com,hmac-sha2-256','Each side lists the key exchange, host key, cipher and MAC algorithms it supports.',[['Kex','curve25519-sha256'],['Cipher','aes256-gcm']],{ar:[['Message','Key Exchange Init (20)'],['kex_algorithms','curve25519-sha256'],['server_host_key','ssh-ed25519'],['ciphers','aes256-gcm@openssh.com, chacha20-poly1305@openssh.com'],['mac','hmac-sha2-256']]})),
+A(1,'c','ECDH Init','\x00\x00\x00\x2c\x06\x1e\x00\x00\x00\x20'+rb(32,6),'The client sends its ephemeral X25519 public key.',[['Key','X25519, 32 bytes']],{ar:[['Message','Diffie-Hellman Key Exchange Init (30)'],['Client public key','32 bytes (X25519)']]}),
+A(1,'s','ECDH Reply + NewKeys','\x00\x00\x00\xdc\x08\x1f'+rb(100,7)+'\x00\x00\x00\x0c\x0a\x15'+rb(6,8),'The server returns its host key, its own public key and a signature that proves its identity. Then it switches on encryption.',[['Host key','ssh-ed25519'],['Next','encrypted']],{sc:1,ar:[['Message','KEX ECDH Reply (31)'],['Host key','ssh-ed25519 public key'],['Server public key','32 bytes (X25519)'],['Signature','signed exchange hash'],['Message','New Keys (21)']]}),
+A(1,'c','NewKeys','\x00\x00\x00\x0c\x0a\x15'+rb(6,9),'The client switches to the new session keys. Both directions are encrypted from here.',[['Message','New Keys (21)']],{sc:2})];
+const auth=[se('c','Auth: public key',132,'A signature proves the client owns the private key. No password is sent.','USERAUTH_REQUEST alice publickey ssh-ed25519 + signature'),se('s','Auth success',52,'The server accepts the login.','SSH_MSG_USERAUTH_SUCCESS')];
+const dhcp=(op,yi,o)=>String.fromCharCode(op,1,6,0,0x39,3,0xf3,0x26,0,0,0x80,0)+z(4)+ip4(yi)+z(8)+String.fromCharCode(...CM)+z(202)+'\x63\x82\x53\x63'+o;
+const dh=(t,x)=>[['Message type',t],['Transaction ID','0x3903f326'],['Client MAC','3c:22:fb:7a:91:0e'],['Magic cookie','63825363 (DHCP)'],...x];
+const OF=[192,168,1,20],GW=[192,168,1,1],BC=[255,255,255,255],oo='\x35\x01\x02\x36\x04'+ip4(GW)+'\x33\x04\x00\x01\x51\x80\x03\x04'+ip4(GW)+'\x06\x04'+ip4([8,8,8,8])+'\xff';
+const rtp=(q,ts,ss,s)=>String.fromCharCode(0x80,0,q>>8,q&255,...be(ts,4),...be(ss,4))+rb(160,s);
+const rtpar=(q,ts,ss)=>[['Version','2'],['Padding / Extension / CSRC','0 / 0 / 0'],['Marker','0'],['Payload Type','ITU-T G.711 PCMU (0)'],['Sequence Number',''+q],['Timestamp',''+ts],['SSRC','0x'+hx(ss,8)],['Payload','160 bytes of 8 kHz audio (20 ms)']];
+const qh=(t,n,s)=>String.fromCharCode(t,0,0,0,1,8,...fill(8,3),0,0,0x44,0)+rb(n-18,s),qs=(n,s)=>String.fromCharCode(0x41,...fill(8,3))+rb(n-9,s);
+const pg=(d,sq)=>({p:0,d,n:d==='c'?'Echo request':'Echo reply',it:d==='c'?8:0,pay:'abcdefghijklmnopqrstuvwabcdefghi',info:`Echo (ping) ${d==='c'?'request':'reply'} id=0x1a2b, seq=${sq}, ttl=${d==='c'?64:56}`,tip:d==='c'?'The client asks "are you there?". ICMP rides directly on IP (protocol 1), so there are no ports and no TCP header.':'The server echoes back the same identifier, sequence number and data.',hl:[['Type',d==='c'?'8 (Echo request)':'0 (Echo reply)'],['Sequence',''+sq]],ar:[['Data','32 bytes: abcdefghijklmnopqrstuvwabcdefghi']],at:'Data (32 bytes)'});
+const LIB={TCP:{
+HTTP:{proto:'HTTP',port:80,...mk(['HTTP exchange (plaintext)'],dlg(1,[
+['c','GET /index.html','GET /index.html HTTP/1.1\r\nHost: example.com\r\nUser-Agent: curl/8.4\r\nAccept: */*\r\n\r\n','A plain-text request. Anyone on the path can read it.',[['Method','GET'],['Host','example.com']]],
+['s','200 OK (HTML)','HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 39\r\n\r\n<html><body>Hello, world!</body></html>','The response is unencrypted too, headers and body.',[['Status','200 OK'],['Length','39']]]]))},
+HTTPS:{proto:'HTTPS',port:443,ph:['TCP three-way handshake','TLS 1.3 handshake','Encrypted application data','Connection teardown'],pk:TLSP,sec:[0,0,0,0,1,1,2,2,2,2,3,3,3,3]},
+FTP:{proto:'FTP',port:21,...mk(['FTP control channel (port 21)'],dlg(1,[
+['s','220 Service ready','220 (vsFTPd 3.0.5)\r\n','The server greets first on the control channel.'],
+['c','USER alice','USER alice\r\n','The username goes out in clear text.'],
+['s','331 Password required','331 Please specify the password.\r\n','The server asks for the password.'],
+['c','PASS hunter2','PASS hunter2\r\n','The password crosses the network unencrypted.',[['Password','hunter2 (visible!)']]],
+['s','230 Login OK','230 Login successful.\r\n','Authenticated. Files move over a separate data connection.'],
+['c','PASV','PASV\r\n','Asks the server to open a data port.'],
+['s','227 Passive mode','227 Entering Passive Mode (93,184,216,34,195,80).\r\n','Data port = 195 x 256 + 80 = 50000. A second TCP connection would carry the file.',[['Data port','50000']]]]))},
+SFTP:{proto:'SFTP',port:22,...mk(['SSH key exchange','SFTP session (encrypted inside SSH)'],[...kx,...auth,se('c','Subsystem: sftp',84,'The client opens a channel and requests the sftp subsystem.','CHANNEL_OPEN session; CHANNEL_REQUEST subsystem "sftp"'),se('c','SFTP INIT',36,'The SFTP client announces protocol version 3.','SSH_FXP_INIT version=3'),se('s','SFTP VERSION',36,'The server agrees on the version.','SSH_FXP_VERSION version=3'),se('c','SFTP OPEN + READ',100,'The client opens a file and asks for its first bytes.','SSH_FXP_OPEN "/data/report.csv"; SSH_FXP_READ len=32768'),se('s','SFTP DATA',1200,'File contents return as encrypted channel data.','SSH_FXP_DATA: first 32 KB of report.csv')],3)},
+Telnet:{proto:'Telnet',port:23,...mk(['Telnet negotiation and login (plaintext)'],dlg(1,[
+['s','IAC DO options','\xff\xfd\x18\xff\xfd\x20\xff\xfd\x23\xff\xfd\x27','IAC (0xFF) introduces option negotiation. The server asks for terminal settings.',[['Command','IAC DO'],['Options','TTYPE, TSPEED, XDISPLOC, NEW-ENVIRON']]],
+['c','IAC WILL options','\xff\xfb\x18\xff\xfb\x20\xff\xfb\x23\xff\xfb\x27','The client agrees to the options.',[['Command','IAC WILL']]],
+['s','login:','login: ','A plain-text prompt.'],
+['c','admin','admin\r\n','Normally every keystroke is its own packet, all unencrypted.'],
+['s','Password:','Password: ','The server asks for the password.'],
+['c','secret123','secret123\r\n','Anyone sniffing the link can read the password.',[['Password','secret123 (visible!)']]],
+['s','Welcome shell','Welcome to router-1\r\nrouter-1# ','Logged in. This is why SSH replaced Telnet.']]))},
+SSH:{proto:'SSH',port:22,...mk(['SSH key exchange','Encrypted SSH session'],[...kx,...auth,se('c','Open channel + shell',84,'The client opens a session channel and requests a shell.','CHANNEL_OPEN session; CHANNEL_REQUEST shell'),se('s','Shell output',148,'Terminal output returns as encrypted channel data.','CHANNEL_DATA: "alice@host:~$ "')],3)},
+ICMP:{proto:'ICMP',tr:'icmp',port:0,ph:['ICMP echo (ping): carried directly in IP, no TCP header'],pk:[pg('c',1),pg('s',1),pg('c',2),pg('s',2)]},
+SMTP:{proto:'SMTP',port:25,...mk(['SMTP dialogue (plaintext)'],dlg(1,[
+['s','220 ESMTP ready','220 mail.example.com ESMTP Postfix\r\n','The server greets first.'],
+['c','EHLO','EHLO client.local\r\n','The client introduces itself and asks for extensions.'],
+['s','250 capabilities','250-mail.example.com\r\n250-PIPELINING\r\n250-SIZE 35882577\r\n250 STARTTLS\r\n','STARTTLS is offered, but this session never upgrades, so the mail stays readable.',[['Extension','STARTTLS']]],
+['c','MAIL FROM','MAIL FROM:<alice@example.com>\r\n','Declares the envelope sender.'],
+['s','250 Ok','250 2.1.0 Ok\r\n','Sender accepted.'],
+['c','RCPT TO','RCPT TO:<bob@example.org>\r\n','Declares the recipient.'],
+['s','250 Ok','250 2.1.5 Ok\r\n','Recipient accepted.'],
+['c','DATA','DATA\r\n','The client is ready to send the message.'],
+['s','354 Go ahead','354 End data with <CR><LF>.<CR><LF>\r\n','The server waits for the message.'],
+['c','Message body','From: alice@example.com\r\nTo: bob@example.org\r\nSubject: Hello\r\n\r\nHi Bob!\r\n.\r\n','Headers and body in plain text, ended by a lone dot.',[['Subject','Hello']]],
+['s','250 Queued','250 2.0.0 Ok: queued as 4F2A81\r\n','The server accepted the mail for delivery.'],
+['c','QUIT','QUIT\r\n','The client ends the session. TCP teardown follows.']]))},
+IMAP:{proto:'IMAP',port:143,...mk(['IMAP session (plaintext)'],dlg(1,[
+['s','* OK ready','* OK IMAP4rev1 Service Ready\r\n','The server greets first.'],
+['c','a1 LOGIN','a1 LOGIN bob pass123\r\n','Credentials in clear text. Each command carries a tag (a1, a2, ...).',[['Tag','a1'],['Password','pass123 (visible!)']]],
+['s','a1 OK','a1 OK LOGIN completed\r\n','Logged in.'],
+['c','a2 SELECT INBOX','a2 SELECT INBOX\r\n','Opens the mailbox.'],
+['s','3 EXISTS, a2 OK','* 3 EXISTS\r\n* 0 RECENT\r\na2 OK [READ-WRITE] SELECT completed\r\n','The mailbox holds 3 messages.',[['Messages','3']]],
+['c','a3 FETCH 1','a3 FETCH 1 (BODY[HEADER])\r\n','Asks for the headers of message 1.'],
+['s','FETCH data, a3 OK','* 1 FETCH (BODY[HEADER] {64}\r\nFrom: alice@example.com\r\nSubject: Hello\r\n)\r\na3 OK FETCH completed\r\n','The headers come back in clear text.'],
+['c','a4 LOGOUT','a4 LOGOUT\r\n','The client ends the session.'],
+['s','* BYE, a4 OK','* BYE IMAP4rev1 server logging out\r\na4 OK LOGOUT completed\r\n','The server confirms and closes.']]))}},
+UDP:{
+DNS:{proto:'DNS',port:53,cp:40213,ip:[8,8,8,8],ph:['DNS query and response'],pk:[
+U(0,'c','Standard query A example.com','\x1a\x2b\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x07example\x03com\x00\x00\x01\x00\x01','One datagram, no handshake. The client asks for the A record of example.com.',[['Name','example.com'],['Type','A (1)'],['ID','0x1a2b']],{ar:[['Transaction ID','0x1a2b'],['Flags','0x0100 Standard query, recursion desired'],['Questions','1'],['Queries','example.com: type A, class IN']]}),
+U(0,'s','Response A 93.184.216.34','\x1a\x2b\x81\x80\x00\x01\x00\x01\x00\x00\x00\x00\x07example\x03com\x00\x00\x01\x00\x01\xc0\x0c\x00\x01\x00\x01\x00\x00\x0e\x10\x00\x04\x5d\xb8\xd8\x22','The resolver answers with the same transaction ID. The answer is cacheable for 3600 s.',[['Answer','93.184.216.34'],['TTL','3600 s']],{ar:[['Transaction ID','0x1a2b'],['Flags','0x8180 Response, recursion available, no error'],['Questions / Answers','1 / 1'],['Answer','example.com: A, IN, TTL 3600, 93.184.216.34']]})]},
+DHCP:{proto:'DHCP',port:67,cp:68,ip:GW,ph:['DHCP lease (Discover, Offer, Request, ACK)'],pk:[
+U(0,'c','DHCP Discover',dhcp(1,[0,0,0,0],'\x35\x01\x01\x37\x03\x01\x03\x06\xff'),'A host with no address broadcasts from 0.0.0.0 to 255.255.255.255 looking for a DHCP server.',[['Source','0.0.0.0'],['Dest','255.255.255.255 (broadcast)']],{sip:[0,0,0,0],dip:BC,ar:dh('Discover (1)',[['Parameter request','subnet mask, router, DNS']])}),
+U(0,'s','DHCP Offer',dhcp(2,OF,oo),'The server offers 192.168.1.20 with a 24 hour lease, plus the router and DNS server.',[['Offered IP','192.168.1.20'],['Lease','86400 s'],['Router','192.168.1.1']],{dip:BC,ar:dh('Offer (2)',[['Your IP','192.168.1.20'],['Server ID','192.168.1.1'],['Lease time','86400 s'],['Router','192.168.1.1'],['DNS','8.8.8.8']])}),
+U(0,'c','DHCP Request',dhcp(1,[0,0,0,0],'\x35\x01\x03\x32\x04'+ip4(OF)+'\x36\x04'+ip4(GW)+'\xff'),'The client accepts the offer. This is still broadcast so other servers learn they were not chosen.',[['Requested IP','192.168.1.20']],{sip:[0,0,0,0],dip:BC,ar:dh('Request (3)',[['Requested IP','192.168.1.20'],['Server ID','192.168.1.1']])}),
+U(0,'s','DHCP ACK',dhcp(2,OF,oo.replace('\x35\x01\x02','\x35\x01\x05')),'The lease is confirmed. The client can now use 192.168.1.20.',[['Lease','86400 s']],{dip:BC,ar:dh('ACK (5)',[['Your IP','192.168.1.20'],['Lease time','86400 s']])})]},
+TFTP:{proto:'TFTP',port:69,cp:56012,ip:[192,168,1,50],ph:['TFTP read (lock-step transfer)'],pk:[
+U(0,'c','Read Request config.txt','\x00\x01config.txt\x00octet\x00','The request goes to port 69. The server replies from a new port (its transfer ID).',[['File','config.txt'],['Mode','octet']],{ar:[['Opcode','Read Request (1)'],['Filename','config.txt'],['Mode','octet']]}),
+U(0,'s','Data block 1','\x00\x03\x00\x01'+'hostname=router-1\nmode=prod\n'+rb(470,3).replace(/[\s\S]/g,c=>String.fromCharCode(97+c.charCodeAt(0)%26)),'A full 512 byte block comes from the new port 49152.',[['Block','1'],['Size','512 B']],{sp:49152,ar:[['Opcode','Data (3)'],['Block','1'],['Data','512 bytes']]}),
+U(0,'c','ACK block 1','\x00\x04\x00\x01','The client acknowledges each block before the next one is sent.',[['Block','1']],{dp:49152,ar:[['Opcode','Acknowledgement (4)'],['Block','1']]}),
+U(0,'s','Data block 2 (last)','\x00\x03\x00\x02'+'end of file\n','A block shorter than 512 bytes tells the client the transfer is over.',[['Block','2'],['Size','12 B']],{sp:49152,ar:[['Opcode','Data (3)'],['Block','2'],['Data','12 bytes (last block)']]}),
+U(0,'c','ACK block 2','\x00\x04\x00\x02','The final ACK completes the transfer.',[['Block','2']],{dp:49152,ar:[['Opcode','Acknowledgement (4)'],['Block','2']]})]},
+NTP:{proto:'NTP',port:123,cp:51123,ip:[162,159,200,1],ph:['NTP time sync'],pk:[
+U(0,'c','NTP client request','\x23'+z(39)+rb(8,2),'A 48 byte packet. Version 4, mode 3 (client). The transmit timestamp is the client clock.',[['Version','4'],['Mode','3 (client)']],{ar:[['Flags','LI 0, Version 4, Mode 3 (client)'],['Stratum','0 (unspecified)'],['Poll','0'],['Transmit Timestamp','client clock']]}),
+U(0,'s','NTP server response','\x24\x02\x06\xec'+rb(44,9),'Mode 4 (server). It carries the server receive and transmit times, so the client can compute offset and delay.',[['Stratum','2'],['Poll','6 (64 s)']],{ar:[['Flags','LI 0, Version 4, Mode 4 (server)'],['Stratum','2 (secondary reference)'],['Poll','6 (64 s)'],['Precision','-20 (about 1 microsecond)'],['Receive / Transmit','server clock, NTP epoch 1900']]})]},
+SNMP:{proto:'SNMP',port:161,cp:52144,ip:GW,ph:['SNMP get (v2c)'],pk:[
+U(0,'c','get-request sysDescr.0','\x30\x29\x02\x01\x01\x04\x06public\xa0\x1c\x02\x04\x4b\x1a\x2c\x3d\x02\x01\x00\x02\x01\x00\x30\x0e\x30\x0c\x06\x08\x2b\x06\x01\x02\x01\x01\x01\x00\x05\x00','The manager asks the device for sysDescr. The community string "public" acts as a plain-text password.',[['Version','v2c'],['Community','public'],['OID','1.3.6.1.2.1.1.1.0']],{ar:[['Version','v2c (1)'],['Community','public'],['PDU type','get-request (0)'],['Request ID','1260858429'],['Variable binding','1.3.6.1.2.1.1.1.0 (sysDescr) = Null']]}),
+U(0,'s','get-response','\x30\x39\x02\x01\x01\x04\x06public\xa2\x2c\x02\x04\x4b\x1a\x2c\x3d\x02\x01\x00\x02\x01\x00\x30\x1e\x30\x1c\x06\x08\x2b\x06\x01\x02\x01\x01\x01\x00\x04\x10Linux router 6.1','The agent returns the value for the same request ID.',[['Value','Linux router 6.1']],{ar:[['Version','v2c (1)'],['Community','public'],['PDU type','get-response (2)'],['Request ID','1260858429'],['Variable binding','1.3.6.1.2.1.1.1.0 = "Linux router 6.1"']]})]},
+RTP:{proto:'RTP',port:5004,cp:16384,ip:[203,0,113,9],ph:['RTP media stream (20 ms audio frames)'],pk:[
+U(0,'c','RTP seq 1000',rtp(1000,160000,0x1a2b3c4d,1),'20 ms of G.711 audio. The sequence number and timestamp let the receiver reorder packets and play them smoothly.',[['Seq','1000'],['Payload','PCMU (0)']],{ar:rtpar(1000,160000,0x1a2b3c4d)}),
+U(0,'s','RTP seq 7000',rtp(7000,480000,0x5e6f7a8b,2),'The other party sends its own stream, with its own SSRC.',[['Seq','7000'],['SSRC','0x5e6f7a8b']],{ar:rtpar(7000,480000,0x5e6f7a8b)}),
+U(0,'c','RTP seq 1001',rtp(1001,160160,0x1a2b3c4d,3),'The timestamp advances by 160 samples (20 ms at 8 kHz).',[['Seq','1001'],['Timestamp','160160']],{ar:rtpar(1001,160160,0x1a2b3c4d)}),
+U(0,'s','RTP seq 7001',rtp(7001,480160,0x5e6f7a8b,4),'UDP never retransmits. A lost frame just becomes a tiny gap in the audio.',[['Seq','7001']],{ar:rtpar(7001,480160,0x5e6f7a8b)})]},
+QUIC:{proto:'QUIC',port:443,ph:['QUIC handshake (TLS 1.3 inside)','Encrypted application data (HTTP/3)','Connection close'],pk:[
+U(0,'c','Initial: ClientHello',qh(0xc0,1200,2),'The first flight: a ClientHello inside a CRYPTO frame, padded to 1200 bytes. There is no separate transport handshake as in TCP.',[['Packet type','Initial'],['Version','1'],['Padding','to 1200 B']],{sc:0,ar:[['Header Form','Long header (1)'],['Packet Type','Initial (0)'],['Version','0x00000001 (QUIC v1)'],['DCID Length','8'],['Frame','CRYPTO: TLS ClientHello'],['Frame','PADDING to 1200 bytes']]}),
+U(0,'s','Initial + Handshake',qh(0xc0,1200,4),'ServerHello and the encrypted certificate flight, coalesced into one datagram.',[['Contains','Initial, Handshake'],['TLS','ServerHello, Cert, Finished']],{sc:1,ar:[['Header Form','Long header (1)'],['Packet Type','Initial (0), then Handshake (2)'],['Frame','CRYPTO: ServerHello'],['Frame','CRYPTO (Handshake keys): EncryptedExtensions, Certificate, Finished']]}),
+U(0,'c','Handshake: Finished',qh(0xe0,120,5),'The client finishes the handshake. 1-RTT keys are ready.',[['Packet type','Handshake'],['TLS','Finished']],{sc:2,ar:[['Header Form','Long header (1)'],['Packet Type','Handshake (2)'],['Frame','ACK'],['Frame','CRYPTO: Finished']]}),
+U(1,'c','HTTP/3 request',qs(96,6),'A 1-RTT short-header packet. The request travels in an encrypted STREAM frame.',[['Header','short'],['Frame','STREAM 0']],{sc:2,ar:[['Header Form','Short header (0)'],['Destination CID','8 bytes'],['Protected payload','encrypted'],['Decrypted: contents','STREAM 0: HEADERS GET /hello (HTTP/3)']]}),
+U(1,'s','HTTP/3 response',qs(1200,7),'The response in an encrypted STREAM frame.',[['Header','short'],['Frame','STREAM 0']],{sc:2,ar:[['Header Form','Short header (0)'],['Destination CID','8 bytes'],['Protected payload','encrypted'],['Decrypted: contents','STREAM 0: HEADERS 200, DATA']]}),
+U(2,'c','CONNECTION_CLOSE',qs(40,8),'QUIC closes with an encrypted frame. It has no FIN and no TIME_WAIT.',[['Frame','CONNECTION_CLOSE'],['Error','NO_ERROR (0)']],{sc:3,ar:[['Header Form','Short header (0)'],['Protected payload','encrypted'],['Decrypted: contents','CONNECTION_CLOSE error=0 (NO_ERROR)']]})]}}};
+// ===== loader =====
+function load(tr,ap){const D=LIB[tr][ap];DEF=D;PHN=D.ph;ST0=tr==='TCP'?['CLOSED','LISTEN']:['no state','no state'];const cp=D.cp||51514,srv=D.ip||SIP;
+P=D.pk.map((x,i)=>{const p={...x},c=p.d==='c';p.tr=D.tr||tr.toLowerCase();p.f=p.f||'';p.sp=p.sp||(c?cp:D.port);p.dp=p.dp||(c?D.port:cp);p.sip=p.sip||(c?CIP:srv);p.dip=p.dip||(c?srv:CIP);
+p.proto=p.proto||(p.tr==='tcp'&&!p.pay?'TCP':D.proto);p.sec=p.sc!==undefined?p.sc:D.sec?D.sec[i]:0;p.st=p.st||(p.tr==='tcp'?E:['no state','no state']);p.hl=p.hl||[];
+if(p.pay&&!p.rec&&!p.ar)p.ar=p.pay.split(/\r?\n/).filter(Boolean).map(l=>['Line',l]);p.at=p.at||p.proto;return p});
+prep();let t=0;T=P.map((p,i)=>{if(i)t+=P[i-1].d===p.d?.0004:.0241;return t});
+$('#ac').textContent=CIP.join('.')+(D.tr==='icmp'?'':' : '+cp);$('#as').textContent=srv.join('.')+(D.tr==='icmp'?'':' : '+D.port);
+$('#ttl').textContent=ap==='ICMP'?'ICMP echo, packet by packet':ap+' over '+tr+', packet by packet';
+$('#cap').textContent='Press Play to send the first packet. Hover any packet for a summary and click it for the full PDU.';closePDU();mode='idle';mount();show(0);scrollTo({top:0})}
+function fillAp(){const a=$('#ap'),l=$('#apl');a.innerHTML=Object.keys(LIB[$('#tr').value]).map(x=>`<option>${x}</option>`).join('');l.classList.remove('pop2');void l.offsetWidth;l.classList.add('pop2')}
+$('#tr').innerHTML=Object.keys(LIB).map(x=>`<option>${x}</option>`).join('');
+$('#tr').onchange=()=>{fillAp();load($('#tr').value,$('#ap').value)};$('#ap').onchange=()=>load($('#tr').value,$('#ap').value);
+fillAp();$('#ap').value='HTTPS';load('TCP','HTTPS');
+</script></body></html>
